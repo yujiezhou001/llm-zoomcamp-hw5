@@ -4,14 +4,23 @@ from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProces
 from opentelemetry.trace import ProxyTracerProvider
 
 from rag_helper import RAGBase
+from sqlite_exporter import SQLiteSpanExporter
 
+db_path = "/workspaces/llm-zoomcamp-hw5/traces.db"
 
 def _configure_tracing():
     provider = trace.get_tracer_provider()
     if isinstance(provider, ProxyTracerProvider):
         provider = TracerProvider()
-        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
         trace.set_tracer_provider(provider)
+
+    if not getattr(provider, "_rag_console_exporter_added", False):
+        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+        provider._rag_console_exporter_added = True
+
+    if not getattr(provider, "_rag_sqlite_exporter_added", False):
+        provider.add_span_processor(SimpleSpanProcessor(SQLiteSpanExporter(db_path)))
+        provider._rag_sqlite_exporter_added = True
 
 
 _configure_tracing()
@@ -37,4 +46,5 @@ class RAGTraced(RAGBase):
     def rag(self, query):
         with tracer.start_as_current_span("rag") as span:
             answer = super().rag(query)
+            trace.get_tracer_provider().force_flush()
             return answer
