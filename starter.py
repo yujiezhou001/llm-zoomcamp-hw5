@@ -8,7 +8,7 @@ from openai import OpenAI
 from gitsource import GithubRepositoryDataReader
 from minsearch import Index
 
-from rag_helper import RAGBase
+from rag_traced import RAGTraced   
 
 COMMIT = "8c1834d"
 
@@ -26,7 +26,7 @@ index = Index(text_fields=["content"], keyword_fields=["filename"])
 index.fit(documents)
 
 client = OpenAI()
-rag = RAGBase(index=index, llm_client=client)
+rag = RAGTraced(index=index, llm_client=client)
 
 if __name__ == "__main__":
     query = "How does the agentic loop keep calling the model until it stops?"
