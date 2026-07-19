@@ -1,8 +1,21 @@
 from opentelemetry import trace
-
-tracer = trace.get_tracer("llm-zoomcamp")
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+from opentelemetry.trace import ProxyTracerProvider
 
 from rag_helper import RAGBase
+
+
+def _configure_tracing():
+    provider = trace.get_tracer_provider()
+    if isinstance(provider, ProxyTracerProvider):
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+        trace.set_tracer_provider(provider)
+
+
+_configure_tracing()
+tracer = trace.get_tracer("llm-zoomcamp")
 
 class RAGTraced(RAGBase):
     """RAGBase with each core method wrapped in its own OpenTelemetry span."""
@@ -15,6 +28,10 @@ class RAGTraced(RAGBase):
     def llm(self, prompt):
         with tracer.start_as_current_span("llm") as span:
             response = super().llm(prompt)
+            usage = getattr(response, "usage", None)
+            span.set_attribute("model", getattr(response, "model", self.model))
+            span.set_attribute("input_tokens", getattr(usage, "input_tokens", 0))
+            span.set_attribute("output_tokens", getattr(usage, "output_tokens", 0))
             return response
 
     def rag(self, query):
